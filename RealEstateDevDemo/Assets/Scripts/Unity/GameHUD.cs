@@ -19,7 +19,7 @@ namespace RealEstateDemo.Unity
         [SerializeField] private Button actionButtonPrefab;
         private GamePhase builtPhase; private bool actionsDirty = true;
         private float toastUntil;
-        private GameObject menuPanel; private bool menuOpen; private bool sceneBound;
+        private GameObject menuPanel; private bool menuOpen; private bool sceneBound; private bool highQuality = true;
         private string currentInfoTab = InfoTabs[0];
         private static readonly string[] InfoTabs = { "总览", "竞标", "地块", "财务", "操作日志" };
         private readonly List<Button> infoTabButtons = new List<Button>();
@@ -51,6 +51,7 @@ namespace RealEstateDemo.Unity
             var actionScroll = actionContent != null ? actionContent.GetComponentInParent<ScrollRect>() : null;
             if (actionScroll != null && actionScroll.scrollSensitivity < 10) actionScroll.scrollSensitivity = 30;
             SetupDraggablePanels();
+            SetupPanelBookmarks();
             if (FindFirstObjectByType<UnityEngine.EventSystems.EventSystem>() == null)
             {
                 var events = new GameObject("EventSystem"); events.AddComponent<UnityEngine.EventSystems.EventSystem>(); events.AddComponent<StandaloneInputModule>();
@@ -75,12 +76,12 @@ namespace RealEstateDemo.Unity
         {
             menuPanel = Panel(transform, "Menu", new Color(0.04f, 0.06f, 0.08f, 0.97f)).gameObject;
             var rect = (RectTransform)menuPanel.transform;
-            Anchor(rect, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-210, -250), new Vector2(210, 250));
+            Anchor(rect, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-270, -380), new Vector2(270, 380));
             var layout = menuPanel.AddComponent<VerticalLayoutGroup>();
-            layout.spacing = 8; layout.padding = new RectOffset(18, 18, 16, 16);
+            layout.spacing = 6; layout.padding = new RectOffset(18, 18, 14, 14);
             layout.childControlHeight = true; layout.childControlWidth = true; layout.childForceExpandHeight = false;
 
-            MenuButton("继续游戏", () => SetMenu(false));
+            MenuButton("继续游戏（Esc）", () => SetMenu(false));
             if (sceneBound)
             {
                 Transform top = topText != null ? topText.transform.parent : null;
@@ -88,9 +89,45 @@ namespace RealEstateDemo.Unity
             }
             else
             {
-                MenuButton("保存", () => app.Save()); MenuButton("读取", () => app.Load()); MenuButton("格网", () => app.MapView.ToggleGrid());
+                MenuButton("保存", () => app.Save()); MenuButton("读取", () => app.Load()); MenuButton("格网开关", () => app.MapView.ToggleGrid());
             }
+            MenuButton("俯视视角（1）", () => app.CameraRig.SetViewPreset(0));
+            MenuButton("等轴视角（2）", () => app.CameraRig.SetViewPreset(1));
+            MenuButton("低角视角（3）", () => app.CameraRig.SetViewPreset(2));
+            MenuButton("街景视角（4）", () => app.CameraRig.SetViewPreset(3));
+            MenuButton("切换视角（V）", () => app.CameraRig.CycleView());
+            MenuButton("镜头复位（Home）", () => app.CameraRig.ResetView());
+            Button qualityButton = null;
+            qualityButton = MenuButton(highQuality ? "画质：高清" : "画质：标准", () =>
+            {
+                highQuality = !highQuality;
+                QualitySettings.shadows = highQuality ? ShadowQuality.All : ShadowQuality.Disable;
+                QualitySettings.antiAliasing = highQuality ? 4 : 0;
+                QualitySettings.shadowDistance = highQuality ? 140f : 60f;
+                var t = qualityButton != null ? qualityButton.GetComponentInChildren<Text>() : null;
+                if (t != null) t.text = highQuality ? "画质：高清" : "画质：标准";
+            });
+            Button contrastButton = null;
+            contrastButton = MenuButton("对比度：" + Mathf.RoundToInt(app.PostFX != null ? app.PostFX.ContrastPercent : 60f), () =>
+            {
+                if (app.PostFX == null) return;
+                app.PostFX.CycleContrast();
+                var t = contrastButton != null ? contrastButton.GetComponentInChildren<Text>() : null;
+                if (t != null) t.text = "对比度：" + Mathf.RoundToInt(app.PostFX.ContrastPercent);
+            });
+            Button dofButton = null;
+            dofButton = MenuButton("景深：" + (app.PostFX != null ? app.PostFX.DofLabel : "大"), () =>
+            {
+                if (app.PostFX == null) return;
+                app.PostFX.CycleDof();
+                var t = dofButton != null ? dofButton.GetComponentInChildren<Text>() : null;
+                if (t != null) t.text = "景深：" + app.PostFX.DofLabel;
+            });
             MenuButton("退出游戏", QuitGame);
+            var hint = Label(menuPanel.transform, "ControlHint", 13, TextAnchor.MiddleCenter);
+            hint.color = new Color(0.72f, 0.80f, 0.84f);
+            hint.text = "WASD/方向键 移动 · 右键拖动 旋转视角 · 中键拖动 平移 · 滚轮 缩放\n1 俯视 · 2 等轴 · 3 低角 · 4 街景 · V 切换视角 · Home 复位 · Esc 开关菜单";
+            hint.gameObject.AddComponent<LayoutElement>().preferredHeight = 46;
             menuPanel.SetActive(false);
         }
         private Button MenuButton(string label, Action action)
@@ -187,6 +224,45 @@ namespace RealEstateDemo.Unity
             if (right != null) MakeDraggable((RectTransform)right.transform, "情报", "HUD.Info");
             var bottom = logText != null ? logText.transform.parent as RectTransform : null;
             if (bottom != null) MakeDraggable(bottom, "日志", "HUD.Log");
+        }
+
+        // 边栏书签：点击藏在屏幕边缘的书签，可收起/展开 操作、信息、日志 三个面板
+        private void SetupPanelBookmarks()
+        {
+            if (actionContent != null)
+            {
+                var scroll = actionContent.GetComponentInParent<ScrollRect>();
+                if (scroll != null) AddBookmark((RectTransform)scroll.transform, "操作", new Vector2(0, 1), new Vector2(4, -118), new Vector2(88, -74));
+            }
+            if (infoText != null)
+            {
+                var scroll = infoText.GetComponentInParent<ScrollRect>();
+                if (scroll != null) AddBookmark((RectTransform)scroll.transform, "信息", new Vector2(1, 1), new Vector2(-88, -118), new Vector2(-4, -74));
+            }
+            if (logText != null)
+            {
+                var bottom = logText.transform.parent as RectTransform;
+                if (bottom != null) AddBookmark(bottom, "日志", new Vector2(1, 0), new Vector2(-96, 0), new Vector2(-8, 26));
+            }
+        }
+
+        private void AddBookmark(RectTransform panel, string title, Vector2 anchor, Vector2 offsetMin, Vector2 offsetMax)
+        {
+            if (panel == null) return;
+            Text label = null;
+            Button button = null;
+            button = Button(transform, title, () =>
+            {
+                bool open = !panel.gameObject.activeSelf;
+                panel.gameObject.SetActive(open);
+                if (label != null) label.text = title + (open ? " ◀" : " ▶");
+            });
+            var rect = button.GetComponent<RectTransform>();
+            rect.anchorMin = anchor; rect.anchorMax = anchor;
+            rect.offsetMin = offsetMin; rect.offsetMax = offsetMax;
+            label = button.GetComponentInChildren<Text>();
+            if (label != null) { label.fontSize = 13; label.text = title + (panel.gameObject.activeSelf ? " ◀" : " ▶"); }
+            button.transform.SetAsLastSibling();
         }
 
         private void MakeDraggable(RectTransform panel, string title, string prefsKey)
@@ -607,10 +683,11 @@ namespace RealEstateDemo.Unity
         { return (delta >= 0 ? "+¥" : "-¥") + Math.Abs(delta).ToString("N0"); }
 
         // 用相对市中心的方位描述实体在地图上的位置。
-        private static string SupplierDirection(EntityState e)
+        private string SupplierDirection(EntityState e)
         {
-            string h = e.X < 48 ? "西" : e.X > 52 ? "东" : "";
-            string v = e.Y < 48 ? "北" : e.Y > 52 ? "南" : "";
+            var map = app.Game.Map;
+            string h = e.X < map.CityX - 80 ? "西" : e.X > map.CityX + 80 ? "东" : "";
+            string v = e.Y < map.CityY - 80 ? "北" : e.Y > map.CityY + 80 ? "南" : "";
             string dir = v + h;
             return string.IsNullOrEmpty(dir) ? "市中心" : "市中心" + dir + "侧";
         }
@@ -632,8 +709,10 @@ namespace RealEstateDemo.Unity
 
         private string BuildInfoHeader()
         {
-            var s = app.Game.State;
-            return $"<b>地图 #{s.Seed}</b>（5×5 棋盘）\n阶段：{PhaseName(s.Phase)}\n净资产：¥{s.NetAssets():N0}\n\n";
+            var s = app.Game.State; var m = app.Game.Map;
+            int mw = m != null ? m.Width : MapData.Size, mh = m != null ? m.Height : MapData.Size;
+            string mapKind = m != null && m.World != null ? "新随机地图" : "旧版地图";
+            return $"<b>地图 #{s.Seed}</b>（{mapKind} {mw}×{mh} 格 · 1 格 = 10m）\n阶段：{PhaseName(s.Phase)}\n净资产：¥{s.NetAssets():N0}\n\n";
         }
 
         private string BuildAuctionInfo()

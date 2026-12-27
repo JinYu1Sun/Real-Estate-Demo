@@ -25,9 +25,6 @@ namespace RealEstateDemo.Core
         public MaterialConfig[] Materials = Array.Empty<MaterialConfig>();
         // 年度竞标规则
         public int YearAuctionBudget = 10000000;   // 每家公司每年的固定竞拍资金
-        public int BoardSize = 5;                  // 5×5 棋盘
-        public int IndustrialZones = 1;            // 工业区数量
-        public int CommercialZones = 2;            // 商业区数量
         public int YearLotCount = 6;               // 每年预选出多少块地竞标
         public int MaxPicksPerYear = 3;            // 每家公司每年最多选几块地
         public int AuctionMaxRounds = 8;           // 每块地最多 8 个回合

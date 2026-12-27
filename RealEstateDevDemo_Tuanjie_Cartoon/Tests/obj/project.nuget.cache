@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "dgSpecHash": "y0by5x1z1fc=",
+  "success": true,
+  "projectFilePath": "e:\\Program Files\\Kimi_Agent_Blender到Unity游戏\\房地产开发模拟器_团结1.10.4立体轴向修复版\\RealEstateDevDemo_Tuanjie_Cartoon\\Tests\\CoreSmokeTests.csproj",
+  "expectedPackageFiles": [
+    "C:\\Users\\12422\\.nuget\\packages\\microsoft.netcore.app.ref\\8.0.32\\microsoft.netcore.app.ref.8.0.32.nupkg.sha512",
+    "C:\\Users\\12422\\.nuget\\packages\\microsoft.windowsdesktop.app.ref\\8.0.32\\microsoft.windowsdesktop.app.ref.8.0.32.nupkg.sha512",
+    "C:\\Users\\12422\\.nuget\\packages\\microsoft.aspnetcore.app.ref\\8.0.32\\microsoft.aspnetcore.app.ref.8.0.32.nupkg.sha512",
+    "C:\\Users\\12422\\.nuget\\packages\\microsoft.netcore.app.host.win-x64\\8.0.32\\microsoft.netcore.app.host.win-x64.8.0.32.nupkg.sha512"
+  ],
+  "logs": []
+}

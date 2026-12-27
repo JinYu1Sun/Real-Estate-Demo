@@ -6,6 +6,9 @@ namespace RealEstateDemo.Core
     [Serializable] public class LotState
     {
         public int Id; public string Name; public int X; public int Y;
+        public int Width, Depth; // 整数格占地（1 格 = 10m）
+        public byte Style; // 小区建筑风格 0..3
+        public byte Shape; // 小区轮廓：0 矩形 1 L 形 2 凸字形
         public GeologyType Geology; public int BasePrice; public int Area;
         public string Tags; public bool IsOwned;
         public ZoneType Zone; public int Value; public int OwnerCompanyId = -1; public int SoldPrice;
@@ -115,7 +118,7 @@ namespace RealEstateDemo.Core
 
     [Serializable] public class GameState
     {
-        public int Version = 4; public int Seed; public uint RngState;
+        public int Version = 5; public int Seed; public uint RngState;
         public int Cash; public int Debt; public int Reputation = 50;
         public int Year = 2008; public int Month = 1; public int Day = 1;
         public GamePhase Phase; public int RerollsLeft = 3;

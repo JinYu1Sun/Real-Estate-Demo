@@ -16,30 +16,44 @@ namespace RealEstateDemo.Core
         public SalesSystem Sales { get; private set; }
         public EventSystem Events { get; private set; }
 
-        public GameCore(GameConfig config = null) { Config = config ?? GameConfig.Default(); NewGame(202611); }
+        // 游戏地图尺寸（格，1 格 = 10m；必须是 64 的倍数）：默认使用新随机地图管线；改动后新开的游戏按该尺寸生成
+        public static int WorldSize = ProceduralWorldBuilder.DefaultSize;
+        public GameWorld World { get; private set; }
 
-        private void Wire()
+        public GameCore(GameConfig config = null, bool startNewGame = true) { Config = config ?? GameConfig.Default(); if (startNewGame) NewGame(202611); }
+
+        // 一局游戏 = 阶段一~五的新随机地图 + 原有经营循环（拿地 / 开发 / 销售与资金 / 结束条件 / 经营主体与资产）
+        private void Wire(GameWorld prebuilt = null)
         {
-            MapGenerator = new MapGenerator(); Map = MapGenerator.Generate(State.Seed);
+            World = prebuilt ?? ProceduralWorldBuilder.Build(State.Seed, WorldSize);
+            MapGenerator = new MapGenerator(); Map = World.Map;
             Costs = new CostEngine(Config, MapGenerator); Events = new EventSystem(State);
             Auction = new AuctionSystem(State, Config) { OnYearEnd = YearAuctionEnded };
             Construction = new ConstructionSystem(State, Costs, Events);
             Sales = new SalesSystem(State, Map, Costs);
         }
 
-        public void NewGame(int seed)
+        public void NewGame(int seed, GameWorld prebuilt = null)
         {
             State = new GameState { Seed = seed, RngState = (uint)seed, Cash = Config.InitialCash, Phase = GamePhase.MapPreview, MonthlyOverhead = Config.MonthlyOverheadCost };
             CreateCompanies();
-            Wire();
+            Wire(prebuilt);
             foreach (var lot in Map.Lots) State.Lots.Add(CloneLot(lot));
-            State.Log($"新地图 #{seed}：5×5 棋盘、工业区/商业区分布与经营主体已生成");
+            string gen = World != null && World.Terrain != null ? "地形/城市规划/路网/街区地块/程序化建筑/人行道" : "地形/路网/地块";
+            State.Log($"新地图 #{seed}：{Map.Width}×{Map.Height} 格（1 格 = 10m）、{gen}与经营主体已生成（竞拍地块 {State.Lots.Count} 块）");
         }
 
-        public void Restore(GameState saved, GameConfig config = null)
+        public void Restore(GameState saved, GameConfig config = null, GameWorld prebuilt = null)
         {
-            if (saved == null || saved.Version != 4) throw new ArgumentException("存档为空或版本不兼容");
-            Config = config ?? Config ?? GameConfig.Default(); State = saved; Wire();
+            if (saved == null || saved.Version != 5) throw new ArgumentException("存档为空或版本不兼容");
+            Config = config ?? Config ?? GameConfig.Default(); State = saved;
+            if (State.Auction == null) State.Auction = new AuctionState();
+            if (State.Companies == null) State.Companies = new List<CompanyState>();
+            if (State.Logs == null) State.Logs = new List<string>();
+            if (State.FiredEvents == null) State.FiredEvents = new List<string>();
+            if (State.Lots == null) State.Lots = new List<LotState>();
+            if (State.Projects == null) State.Projects = new List<ProjectState>();
+            Wire(prebuilt);
         }
 
         private void CreateCompanies()
@@ -53,9 +67,9 @@ namespace RealEstateDemo.Core
 
         private static LotState CloneLot(LotState lot)
         {
-            return new LotState { Id = lot.Id, Name = lot.Name, X = lot.X, Y = lot.Y, Geology = lot.Geology,
+            return new LotState { Id = lot.Id, Name = lot.Name, X = lot.X, Y = lot.Y, Width = lot.Width, Depth = lot.Depth, Geology = lot.Geology,
                 BasePrice = lot.BasePrice, Area = lot.Area, Tags = lot.Tags, IsOwned = lot.IsOwned,
-                Zone = lot.Zone, Value = lot.Value, OwnerCompanyId = lot.OwnerCompanyId, SoldPrice = lot.SoldPrice };
+                Zone = lot.Zone, Value = lot.Value, OwnerCompanyId = lot.OwnerCompanyId, SoldPrice = lot.SoldPrice, Style = lot.Style, Shape = lot.Shape };
         }
 
         public bool Reroll()

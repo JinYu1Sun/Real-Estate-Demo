@@ -21,7 +21,7 @@ namespace RealEstateDemo.Unity
         {
             if (!HasSave) throw new FileNotFoundException("没有找到单槽存档", SavePath);
             var state = JsonUtility.FromJson<GameState>(File.ReadAllText(SavePath));
-            if (state == null || state.Version != 4) throw new InvalidDataException("存档版本不兼容");
+            if (state == null || state.Version != 5) throw new InvalidDataException("存档版本不兼容");
             return state;
         }
         public static GameConfig LoadConfig()

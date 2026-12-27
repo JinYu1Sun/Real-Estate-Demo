@@ -23,10 +23,13 @@ namespace RealEstateDemo.Core
                 config.RiskReserve - config.TargetProfit);
         }
 
+        // 1 格 = 10m，运距按 100m（10 格）折算成计费单位，保持与旧数值规模一致
+        private static int RouteUnits(int cells) { return Math.Max(1, (cells + 9) / 10); }
+
         public int TeamQuote(GameState state, MapData map, EntityState team, ProjectState project)
         {
             var lot = state.Lots[project.LotId];
-            int distance = mapGenerator.RoadDistance(map, lot.X, lot.Y, team.X, team.Y);
+            int distance = RouteUnits(mapGenerator.RoadDistance(map, lot.X, lot.Y, team.X, team.Y));
             int geology = lot.Geology == GeologyType.Plain ? 0 : 18000;
             var d = project.Design;
             // 层数越高、小区配置等级越高，施工难度越大，队伍报价（进场费）随之上浮
@@ -68,7 +71,7 @@ namespace RealEstateDemo.Core
             foreach (var material in config.Materials)
             {
                 var supplier = material.Name == "木材" ? timber : normal;
-                int distance = mapGenerator.RoadDistance(map, lot.X, lot.Y, supplier.X, supplier.Y);
+                int distance = RouteUnits(mapGenerator.RoadDistance(map, lot.X, lot.Y, supplier.X, supplier.Y));
                 float terrain = lot.Geology == GeologyType.CoastalSoftSoil ? 1.08f : lot.Geology == GeologyType.RockyHill ? 1.05f : 1f;
                 int unit = (int)Math.Ceiling((material.BasePrice * state.MaterialPriceMultiplier +
                     distance * material.UnitFreight + material.Loading) * terrain);
